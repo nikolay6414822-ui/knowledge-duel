@@ -96,6 +96,7 @@
     .pill-btn:hover { background: var(--btn-hover); transform: translateY(-1px); }
     .pill-btn.active { background: #2563eb; color: #fff; border-color: #60a5fa; }
     .pill-btn.gold { background: linear-gradient(135deg, #f59e0b, #d97706); color: #fff; border: none; }
+    .pill-btn.teacher { background: linear-gradient(135deg, #10b981, #059669); color: #fff; border: none; }
 
     /* АРЕНА */
     .arena {
@@ -398,11 +399,11 @@
     .opt-btn.correct { background: #16a34a !important; border-color: #86efac !important; color: #fff !important; }
     .opt-btn.wrong { background: #dc2626 !important; border-color: #fca5a5 !important; color: #fff !important; }
 
-    /* МОДАЛКА ПОБЕДЫ */
+    /* МОДАЛЬНЫЕ ОКНА */
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(2, 6, 23, 0.85);
+      background: rgba(2, 6, 23, 0.86);
       backdrop-filter: blur(6px);
       z-index: 60;
       display: none;
@@ -423,6 +424,69 @@
     }
     .victory-trophy { font-size: 4.2rem; margin-bottom: 10px; }
     .victory-title { font-size: 1.9rem; font-weight: 900; color: var(--gold); margin-bottom: 8px; }
+
+    .teacher-card {
+      background: #0f172a;
+      border: 2px solid #38bdf8;
+      border-radius: 22px;
+      padding: 22px 24px;
+      max-width: 720px;
+      width: 100%;
+      max-height: 92vh;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      user-select: text;
+    }
+    .teacher-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .teacher-header h2 {
+      font-size: 1.35rem;
+      color: #fde047;
+    }
+    .field-label {
+      font-size: 0.85rem;
+      font-weight: 800;
+      color: #93c5fd;
+      margin-bottom: 4px;
+      display: block;
+    }
+    .text-input, .json-area {
+      width: 100%;
+      background: #1e293b;
+      border: 1px solid rgba(96, 165, 250, 0.4);
+      border-radius: 12px;
+      color: #f8fafc;
+      padding: 10px 12px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      outline: none;
+      user-select: text;
+    }
+    .json-area {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      min-height: 210px;
+      resize: vertical;
+      font-weight: 500;
+      line-height: 1.4;
+    }
+    .teacher-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .status-msg {
+      font-size: 0.88rem;
+      font-weight: 800;
+      min-height: 20px;
+    }
+    .status-msg.ok { color: #4ade80; }
+    .status-msg.err { color: #f87171; }
   </style>
 </head>
 <body>
@@ -434,6 +498,7 @@
     </div>
 
     <div class="controls-group">
+      <button class="pill-btn teacher" onclick="openTeacherModal()">⚙️ Учитель</button>
       <button class="pill-btn active" onclick="setLang('ru', this)">RU</button>
       <button class="pill-btn" onclick="setLang('kz', this)">KZ</button>
       <button class="pill-btn" onclick="setLang('en', this)">EN</button>
@@ -505,6 +570,7 @@
     </div>
   </section>
 
+  <!-- МОДАЛКА ПОБЕДЫ -->
   <div class="modal-backdrop" id="victoryModal">
     <div class="victory-card">
       <div class="victory-trophy">🏆</div>
@@ -513,6 +579,53 @@
       <button class="pill-btn gold" onclick="restartBattle()" style="font-size:1.05rem; padding:12px 26px;">🔄 Играть ещё раз</button>
     </div>
   </div>
+
+  <!-- КОНСТРУКТОР УЧИТЕЛЯ -->
+  <div class="modal-backdrop" id="teacherModal">
+    <div class="teacher-card">
+      <div class="teacher-header">
+        <h2>⚙️ Конструктор учителя (JSON)</h2>
+        <button class="pill-btn" onclick="closeTeacherModal()">✖ Закрыть</button>
+      </div>
+
+      <div>
+        <label class="field-label">Предмет и класс (отображается в шапке игры)</label>
+        <input class="text-input" id="subjectInput" value="Математика • 2–4 класс">
+      </div>
+
+      <div class="teacher-row">
+        <button class="pill-btn" onclick="copyAiPrompt()">📋 Скопировать промпт для ИИ</button>
+        <span style="font-size:0.8rem; color:#94a3b8;">Вставьте в Gemini / ChatGPT, допишите свою тему → ответ сюда</span>
+      </div>
+
+      <div>
+        <label class="field-label">Вопросы в формате JSON (массив объектов: q, options [4 варианта], answer [0–3])</label>
+        <textarea class="json-area" id="jsonInput"></textarea>
+      </div>
+
+      <div class="status-msg" id="teacherStatus"></div>
+
+      <div class="teacher-row">
+        <button class="pill-btn teacher" onclick="applyJsonQuestions()">✅ Применить к игре</button>
+        <button class="pill-btn gold" onclick="exportStandaloneHtml()">💾 Скачать готовый .html</button>
+        <button class="pill-btn" onclick="resetDefaultQuestions()">↩ Сбросить</button>
+      </div>
+    </div>
+  </div>
+
+  <script id="questionsDataScript">
+    window.INITIAL_SUBJECT = "Математика • 2–4 класс";
+    window.INITIAL_QUESTIONS = [
+      { q: "Сколько будет 7 × 8?", options: ["54", "56", "48", "64"], answer: 1 },
+      { q: "Периметр квадрата со стороной 6 см:", options: ["12 см", "36 см", "24 см", "18 см"], answer: 2 },
+      { q: "Сколько минут в 2 часах 15 минутах?", options: ["135 мин", "125 мин", "215 мин", "115 мин"], answer: 0 },
+      { q: "Реши: x + 28 = 65", options: ["47", "37", "93", "33"], answer: 1 },
+      { q: "Чему равно 81 : 9 + 14?", options: ["22", "25", "23", "19"], answer: 2 },
+      { q: "Сколько граммов в 3 килограммах?", options: ["300 г", "30 г", "3000 г", "30000 г"], answer: 2 },
+      { q: "Какое число больше 48 в 2 раза?", options: ["50", "24", "86", "96"], answer: 3 },
+      { q: "Вычисли: 100 − 37", options: ["73", "63", "67", "53"], answer: 1 }
+    ];
+  </script>
 
   <script>
     const ARENAS = [
@@ -527,16 +640,8 @@
       { file: "images/hero_fox.png",   name: { ru: "Умный Лисёнок", kz: "Ақылды Түлкі", en: "Clever Fox" } }
     ];
 
-    const QUESTIONS = [
-      { q: "Сколько будет 7 × 8?", options: ["54", "56", "48", "64"], answer: 1 },
-      { q: "Периметр квадрата со стороной 6 см:", options: ["12 см", "36 см", "24 см", "18 см"], answer: 2 },
-      { q: "Сколько минут в 2 часах 15 минутах?", options: ["135 мин", "125 мин", "215 мин", "115 мин"], answer: 0 },
-      { q: "Реши: x + 28 = 65", options: ["47", "37", "93", "33"], answer: 1 },
-      { q: "Чему равно 81 : 9 + 14?", options: ["22", "25", "23", "19"], answer: 2 },
-      { q: "Сколько граммов в 3 килограммах?", options: ["300 г", "30 г", "3000 г", "30000 г"], answer: 2 },
-      { q: "Какое число больше 48 в 2 раза?", options: ["50", "24", "86", "96"], answer: 3 },
-      { q: "Вычисли: 100 − 37", options: ["73", "63", "67", "53"], answer: 1 }
-    ];
+    let SUBJECT = window.INITIAL_SUBJECT;
+    let QUESTIONS = JSON.parse(JSON.stringify(window.INITIAL_QUESTIONS));
 
     const I18N = {
       ru: { title: "⚔️ Дуэль знаний", sec: "сек", p1: "Игрок 1", p2: "Игрок 2", streak: "Серия", restart: "🔄 Заново", arena: "🏞", taunts: ["Ал, кәне!", "Отличный удар!", "Я быстрее!", "Вот так!", "Суперсила!"], win: "Победил", winSub: "Отличная скорость и знания!" },
@@ -580,6 +685,7 @@
 
     function applyVisuals() {
       const t = I18N[currentLang];
+      document.getElementById("uiSubjectBadge").innerText = SUBJECT;
       document.getElementById("arena").style.backgroundImage = `url('${ARENAS[arenaIdx].img}')`;
       document.getElementById("uiArenaBtn").innerText = `${t.arena} ${ARENAS[arenaIdx].name[currentLang]}`;
       document.getElementById("avatar1").src = HEROES[p1HeroIdx].file;
@@ -754,7 +860,94 @@
       document.getElementById("victoryModal").classList.add("open");
     }
 
+    /* КОНСТРУКТОР УЧИТЕЛЯ */
+    function openTeacherModal() {
+      document.getElementById("subjectInput").value = SUBJECT;
+      document.getElementById("jsonInput").value = JSON.stringify(QUESTIONS, null, 2);
+      setTeacherStatus("", "");
+      document.getElementById("teacherModal").classList.add("open");
+    }
+
+    function closeTeacherModal() {
+      document.getElementById("teacherModal").classList.remove("open");
+    }
+
+    function setTeacherStatus(text, type) {
+      const el = document.getElementById("teacherStatus");
+      el.innerText = text;
+      el.className = "status-msg " + (type || "");
+    }
+
+    function copyAiPrompt() {
+      const subj = document.getElementById("subjectInput").value.trim() || "ТЕМА УРОКА";
+      const prompt = `Составь 10 коротких вопросов для школьной викторины по теме "${subj}". Выдай ТОЛЬКО чистый JSON-массив без лишнего текста и комментариев в таком формате:\n[\n  {"q": "Текст вопроса?", "options": ["Вариант 1", "Вариант 2", "Вариант 3", "Вариант 4"], "answer": 0}\n]\nГде answer — индекс правильного ответа (0, 1, 2 или 3).`;
+      navigator.clipboard.writeText(prompt).then(() => {
+        setTeacherStatus("✅ Промпт скопирован! Вставьте его в ChatGPT или Gemini.", "ok");
+      }).catch(() => {
+        setTeacherStatus("⚠️ Не удалось скопировать автоматически.", "err");
+      });
+    }
+
+    function parseAndValidateJson(raw) {
+      const cleaned = raw.trim().replace(/^```json\s*/i, "").replace(/^```\s*/i, "").replace(/```$/, "").trim();
+      const parsed = JSON.parse(cleaned);
+      if (!Array.isArray(parsed) || parsed.length === 0) {
+        throw new Error("Должен быть непустой массив [ ... ].");
+      }
+      parsed.forEach((item, i) => {
+        if (!item.q || typeof item.q !== "string") throw new Error(`Вопрос #${i + 1}: нет поля "q".`);
+        if (!Array.isArray(item.options) || item.options.length !== 4) throw new Error(`Вопрос #${i + 1}: нужно ровно 4 варианта в "options".`);
+        if (typeof item.answer !== "number" || item.answer < 0 || item.answer > 3) throw new Error(`Вопрос #${i + 1}: поле "answer" должно быть 0, 1, 2 или 3.`);
+      });
+      return parsed;
+    }
+
+    function applyJsonQuestions() {
+      try {
+        const parsed = parseAndValidateJson(document.getElementById("jsonInput").value);
+        const newSubj = document.getElementById("subjectInput").value.trim() || "Свой набор";
+        QUESTIONS = parsed;
+        SUBJECT = newSubj;
+        applyVisuals();
+        restartBattle();
+        setTeacherStatus(`✅ Загружено вопросов: ${parsed.length}. Бой перезапущен!`, "ok");
+        setTimeout(() => closeTeacherModal(), 900);
+      } catch (err) {
+        setTeacherStatus("❌ Ошибка JSON: " + err.message, "err");
+      }
+    }
+
+    function resetDefaultQuestions() {
+      SUBJECT = window.INITIAL_SUBJECT;
+      QUESTIONS = JSON.parse(JSON.stringify(window.INITIAL_QUESTIONS));
+      document.getElementById("subjectInput").value = SUBJECT;
+      document.getElementById("jsonInput").value = JSON.stringify(QUESTIONS, null, 2);
+      setTeacherStatus("↩ Возвращён стартовый набор вопросов.", "ok");
+    }
+
+    function exportStandaloneHtml() {
+      try {
+        const parsed = parseAndValidateJson(document.getElementById("jsonInput").value);
+        const newSubj = document.getElementById("subjectInput").value.trim() || "Свой набор";
+        const clone = document.documentElement.cloneNode(true);
+        const dataScript = clone.querySelector("#questionsDataScript");
+        dataScript.textContent = `\n    window.INITIAL_SUBJECT = ${JSON.stringify(newSubj)};\n    window.INITIAL_QUESTIONS = ${JSON.stringify(parsed, null, 2)};\n  `;
+        const htmlStr = "<!DOCTYPE html>\n" + clone.outerHTML;
+        const blob = new Blob([htmlStr], { type: "text/html;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "knowledge-duel-custom.html";
+        a.click();
+        URL.revokeObjectURL(url);
+        setTeacherStatus("💾 Файл knowledge-duel-custom.html скачан!", "ok");
+      } catch (err) {
+        setTeacherStatus("❌ Сначала исправьте JSON: " + err.message, "err");
+      }
+    }
+
     document.addEventListener("keydown", (e) => {
+      if (document.getElementById("teacherModal").classList.contains("open")) return;
       const k = e.key.toLowerCase();
       const p1Map = { "a": 0, "ф": 0, "s": 1, "ы": 1, "d": 2, "в": 2, "f": 3, "а": 3 };
       const p2Map = { "j": 0, "о": 0, "k": 1, "л": 1, "l": 2, "д": 2, ";": 3, "ж": 3 };
